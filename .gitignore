@@ -1,0 +1,16 @@
+# Secrets & local runtime configs
+.env
+config.json
+topics_queue.json
+
+# Rendered media & build artifacts
+out/
+*.mp4
+*.wav
+*.mp3
+*.jpg
+*.jpeg
+*.png
+__pycache__/
+*.pyc
+.DS_Store

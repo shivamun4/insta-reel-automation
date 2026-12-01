@@ -1,0 +1,55 @@
+{
+  "project_name": "insta-reel-automation",
+  "video": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30,
+    "crf": 20,
+    "preset": "fast",
+    "audio_bitrate": "192k"
+  },
+  "tts": {
+    "provider": "cartesia",
+    "default_language": "hi",
+    "cartesia": {
+      "api_key_env": "CARTESIA_API_KEY",
+      "voice": "rohan",
+      "voice_id": "4877b818-c7fe-4c89-b1cf-eadf8e23da72",
+      "model": "sonic-3.6",
+      "emotion": "content",
+      "fallback_to_edge_tts": true
+    },
+    "voices": {
+      "en": "en-US-AndrewMultilingualNeural",
+      "en-in": "en-IN-PrabhatNeural",
+      "hi": "hi-IN-MadhurNeural",
+      "hi-f": "hi-IN-SwaraNeural"
+    },
+    "rate": "+4%",
+    "pause_between_beats_sec": 0.22,
+    "ambient_bed_volume": 0.09
+  },
+  "fonts": {
+    "en_bold": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "en_display": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "hi_bold": "/usr/share/fonts/truetype/noto/NotoSansDevanagari-Bold.ttf",
+    "fallback": "/system/fonts/DroidSans-Bold.ttf"
+  },
+  "paths": {
+    "local_out_dir": "out",
+    "sdcard_reels_dir": "/sdcard/Movies/InstaAutoReels",
+    "queue_file": "topics_queue.json"
+  },
+  "instagram": {
+    "package": "com.instagram.android",
+    "target_username": "your_instagram_handle",
+    "default_cta": "ऐसे ही और ट्रेंडिंग रील्स के लिए सेव और फॉलो करें!",
+    "max_hashtags": 15
+  },
+  "llm": {
+    "gemini_api_key_env": "GEMINI_API_KEY",
+    "gemini_model": "gemini-2.5-flash",
+    "openai_api_key_env": "OPENAI_API_KEY",
+    "openai_model": "gpt-4o-mini"
+  }
+}

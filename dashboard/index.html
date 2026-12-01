@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Insta-Reel Automation — Workflow Graph</title>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --bg-grid: rgba(130, 155, 210, 0.14);
+    --panel: #131a2a;
+    --panel-hover: #182136;
+    --text: #eef2ff;
+    --muted: #8f9bb8;
+    --green: #42e89d;
+    --green-glow: rgba(66, 232, 157, 0.22);
+    --amber: #eba05d;
+    --amber-glow: rgba(235, 160, 93, 0.18);
+    --cyan: #4cc9f0;
+    --rose: #f4687d;
+    --border-dim: rgba(140, 160, 210, 0.22);
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--bg);
+    background-image: radial-gradient(var(--bg-grid) 1.25px, transparent 1.25px);
+    background-size: 24px 24px;
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: auto;
+  }
+
+  /* Top status pill bar */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border-dim);
+    background: rgba(11, 15, 26, 0.9);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.4px;
+  }
+
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 10px var(--green);
+  }
+
+  .pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pill {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--border-dim);
+    background: rgba(25, 34, 54, 0.7);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .pill.active-green {
+    border-color: rgba(66, 232, 157, 0.55);
+    color: #9bf7cb;
+    background: rgba(66, 232, 157, 0.1);
+  }
+
+  .pill.active-amber {
+    border-color: rgba(235, 160, 93, 0.55);
+    color: #ffd1a6;
+    background: rgba(235, 160, 93, 0.1);
+  }
+
+  .pill.active-rose {
+    border-color: rgba(244, 104, 125, 0.5);
+    color: #ffb3be;
+    background: rgba(244, 104, 125, 0.1);
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    background: #1a243b;
+    color: var(--text);
+    border: 1px solid rgba(90, 125, 200, 0.4);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn:hover { background: #23304f; border-color: var(--green); }
+
+  /* Graph Workspace */
+  .workspace {
+    position: relative;
+    width: 1120px;
+    min-height: 760px;
+    margin: 18px auto 12px auto;
+    padding: 16px 24px 24px 24px;
+    flex: 1;
+  }
+
+  svg.edges {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .edge-solid {
+    fill: none;
+    stroke: var(--green);
+    stroke-width: 2.2;
+    opacity: 0.78;
+    filter: drop-shadow(0 0 4px rgba(66, 232, 157, 0.35));
+  }
+
+  .edge-dashed {
+    fill: none;
+    stroke: #88a4d8;
+    stroke-width: 1.8;
+    stroke-dasharray: 5 5;
+    opacity: 0.65;
+  }
+
+  .edge-amber {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 2;
+    opacity: 0.72;
+  }
+
+  .edge-label {
+    fill: var(--muted);
+    font-size: 11px;
+    font-family: var(--font-mono);
+  }
+
+  .lane {
+    position: relative;
+    margin-bottom: 34px;
+    z-index: 2;
+  }
+
+  .lane-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    padding-left: 4px;
+  }
+
+  .lane-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px;
+  }
+
+  .node-col {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  /* Node Card */
+  .node {
+    position: relative;
+    width: 226px;
+    min-height: 92px;
+    background: var(--panel);
+    border-radius: 14px;
+    padding: 13px 15px;
+    border: 1.8px solid var(--green);
+    box-shadow: 0 0 18px var(--green-glow), inset 0 1px 0 rgba(255,255,255,0.04);
+    cursor: pointer;
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+
+  .node:hover {
+    transform: translateY(-2px);
+    background: var(--panel-hover);
+  }
+
+  .node.amber {
+    border-color: var(--amber);
+    box-shadow: 0 0 16px var(--amber-glow);
+  }
+
+  .node.dashed {
+    border-style: dashed;
+    border-color: rgba(150, 175, 225, 0.55);
+    box-shadow: none;
+    min-height: 76px;
+    width: 210px;
+  }
+
+  .node.pill-node {
+    width: 175px;
+    min-height: 92px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .check-badge {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #1a2a38;
+    border: 1.6px solid var(--green);
+    color: var(--green);
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .node.amber .check-badge {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  .node-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .node-icon {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    background: rgba(235, 160, 93, 0.22);
+    color: #ffcb9a;
+    flex-shrink: 0;
+  }
+
+  .node-icon.blue { background: rgba(76, 201, 240, 0.18); color: #8ee3ff; }
+  .node-icon.purple { background: rgba(167, 139, 250, 0.22); color: #d0bfff; }
+  .node-icon.green { background: rgba(66, 232, 157, 0.2); color: #8ef7c5; }
+
+  .node-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #f4f7ff;
+    line-height: 1.2;
+  }
+
+  .node-desc {
+    font-size: 11.5px;
+    color: #b4bfd8;
+    line-height: 1.35;
+    margin-bottom: 6px;
+  }
+
+  .node-meta {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Inspector Drawer */
+  .inspector {
+    position: fixed;
+    right: 18px;
+    top: 68px;
+    width: 310px;
+    background: rgba(17, 23, 38, 0.96);
+    border: 1px solid rgba(85, 120, 195, 0.45);
+    border-radius: 12px;
+    padding: 14px;
+    z-index: 30;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    display: none;
+  }
+
+  .inspector.open { display: block; }
+  .inspector-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .inspector-title { font-size: 13px; font-weight: 700; color: var(--green); }
+  .inspector-close {
+    background: none; border: none; color: var(--muted); font-size: 16px; cursor: pointer;
+  }
+  .inspector-body {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.45;
+    color: #d6e0f5;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+
+  /* Bottom Terminal Console */
+  .terminal {
+    border-top: 1px solid var(--border-dim);
+    background: #080b12;
+    padding: 11px 20px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #c8d3eb;
+    z-index: 15;
+  }
+
+  .term-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .term-ok { color: var(--green); }
+  .term-warn { color: var(--amber); }
+  .term-cmd { color: #84b6ff; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span>INSTA-REEL-AUTOMATION // PIPELINE GRAPH</span>
+  </div>
+  <div class="pills">
+    <span class="pill active-green" id="pill-trends">Trends RSS</span>
+    <span class="pill active-green" id="pill-voice">Cartesia Rohan</span>
+    <span class="pill active-green" id="pill-browser">Browser Post (@your_handle)</span>
+    <span class="pill active-amber" id="pill-cron">Cron 22:00 IST</span>
+  </div>
+  <div class="actions">
+    <button class="btn" onclick="refreshState()">Refresh State</button>
+    <button class="btn" onclick="triggerTrends()">Fetch India Trends</button>
+  </div>
+</header>
+
+<main class="workspace" id="workspace">
+  <svg class="edges" id="edges-svg"></svg>
+
+  <!-- LANE 1: RESEARCH & WRITE -->
+  <section class="lane">
+    <div class="lane-title">Research &amp; Write</div>
+    <div class="lane-row">
+      <div class="node pill-node" id="n-cron" data-key="cron">
+        <span class="check-badge">✓</span>
+        <div class="node-head"><span class="node-icon blue">⏰</span><span class="node-title">Every day, 10 PM</span></div>
+        <div class="node-meta" id="m-cron">cron: 0 22 * * * IST</div>
+      </div>
+
+      <div class="node" id="n-trends" data-key="trends">
+        <span class="check-badge">✓</span>
+        <div class="node-head"><span class="node-icon">🔎</span><span class="node-title">Trends agent</span></div>
+        <div class="node-desc">Fetches live Indian Hindi news &amp; Google Trends IN</div>
+        <div class="node-meta" id="m-trends">3 queued topics</div>
+      </div>
+
+      <div class="node-col">
+        <div class="node" id="n-script" data-key="script">
+          <span class="check-badge">✓</span>
+          <div class="node-head"><span class="node-icon">🪝</span><span class="node-title">Script &amp; hook agent</span></div>
+          <div class="node-desc">Generates 5-beat Hindi script, hook &amp; 15 hashtags</div>
+          <div class="node-meta" id="m-script">LLM + zero-API fallback</div>
+        </div>
+
+        <div class="node dashed" id="n-queue" data-key="queue">
+          <span class="check-badge">✓</span>
+          <div class="node-head"><span class="node-icon purple">🗂</span><span class="node-title">Topic queue</span></div>
+          <div class="node-meta" id="m-queue">1 rendered · 2 pending</div>
+        </div>
+      </div>
+
+      <div class="node-col">
+        <div class="node" id="n-strategy" data-key="strategy">
+          <span class="check-badge">✓</span>
+          <div class="node-head"><span class="node-icon green">🎯</span><span class="node-title">Strategy agent</span></div>
+          <div class="node-desc">Assigns niche, crimson/cosmic theme &amp; target handle</div>
+          <div class="node-meta" id="m-strategy">@your_handle · hi · india_trending</div>
+        </div>
+
+        <div class="node dashed" id="n-templates" data-key="templates">
+          <span class="check-badge">✓</span>
+          <div class="node-head"><span class="node-icon blue">📄</span><span class="node-title">Script templates</span></div>
+          <div class="node-meta">mystery_reel.example.json</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LANE 2: MAKE THE VIDEO -->
+  <section class="lane">
+    <div class="lane-title">Make The Video</div>
+    <div class="lane-row" style="padding-left: 110px;">
+      <div class="node" id="n-tts" data-key="tts">
+        <span class="check-badge">✓</span>
+        <div class="node-head"><span class="node-icon purple">🎙</span><span class="node-title">Voice agent (Rohan)</span></div>
+        <div class="node-desc">Cartesia Sonic 3.6 Hindi + Edge-TTS fallback + bed</div>
+        <div class="node-meta" id="m-tts">ffprobe exact beat sync</div>
+      </div>
+
+      <div class="node" id="n-render" data-key="render">
+        <span class="check-badge">✓</span>
+        <div class="node-head"><span class="node-icon">🎬</span><span class="node-title">Visual renderer</span></div>
+        <div class="node-desc">9:16 PIL + HarfBuzz Devanagari kinetic captions</div>
+        <div class="node-meta" id="m-render">720x1280 @ 30fps · libx264</div>
+      </div>
+
+      <div class="node" id="n-check" data-key="check">
+        <span class="check-badge">✓</span>
+        <div class="node-head"><span class="node-icon green">🖼</span><span class="node-title">Frame &amp; cover check</span></div>
+        <div class="node-desc">Verifies MP4 streams, exports cover.jpg &amp; manifest</div>
+        <div class="node-meta" id="m-check">bjp.mp4 (27.53s)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LANE 3: POST & LEARN -->
+  <section class="lane">
+    <div class="lane-title">Post &amp; Learn</div>
+    <div class="lane-row" style="padding-left: 40px;">
+      <div class="node" id="n-browser" data-key="browser">
+        <span class="check-badge">✓</span>
+        <div class="node-head"><span class="node-icon blue">🌐</span><span class="node-title">Browser auto-post</span></div>
+        <div class="node-desc">Desktop WebView upload on instagram.com</div>
+        <div class="node-meta" id="m-browser">Verified session</div>
+      </div>
+
+      <div class="node amber" id="n-android" data-key="android">
+        <span class="check-badge">•</span>
+        <div class="node-head"><span class="node-icon">📱</span><span class="node-title">Android UI fallback</span></div>
+        <div class="node-desc">com.instagram.android Account Switcher flow</div>
+        <div class="node-meta">Standby (if browser logged out)</div>
+      </div>
+
+      <div class="node amber" id="n-tracker" data-key="tracker">
+        <span class="check-badge">✓</span>
+        <div class="node-head"><span class="node-icon green">📊</span><span class="node-title">State &amp; GitHub template</span></div>
+        <div class="node-desc">Marks job posted &amp; logs manifest path</div>
+        <div class="node-meta" id="m-tracker">0 posted · ready for 10 PM</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<aside class="inspector" id="inspector">
+  <div class="inspector-head">
+    <span class="inspector-title" id="insp-title">Node Inspector</span>
+    <button class="inspector-close" onclick="closeInspector()">×</button>
+  </div>
+  <div class="inspector-body" id="insp-body"></div>
+</aside>
+
+<footer class="terminal" id="terminal">
+  <div class="term-line term-ok">[ready] Insta-Reel-Automation graph initialized.</div>
+</footer>
+
+<script>
+  let LIVE_STATE = {
+    target_username: "your_handle",
+    language: "hi",
+    cartesia_ready: true,
+    voice_label: "Cartesia Rohan (sonic-3.6)",
+    queue: { total: 3, pending: 2, rendered: 1, posted: 0, items: [] },
+    renders_count: 2,
+    latest_manifest: {
+      topic: "कुलधरा गाँव का रहस्य",
+      voice: "cartesia:rohan (sonic-3.6)",
+      duration_sec: 33.43,
+      local_mp4: "out/.../hindi_reel.mp4"
+    },
+    logs: [
+      "[trends] Google News IN (hi) + Trends RSS ready (topics_queue.json)",
+      "[tts_engine] cartesia:rohan (sonic-3.6) active -> ffprobe beat alignment OK",
+      "[visual_renderer] 720x1280 9:16 H.264/AAC -> HarfBuzz Devanagari shaping verified",
+      "[browser_mcp] Desktop WebView ready -> instagram.com session verified"
+    ]
+  };
+
+  const CONNECTIONS = [
+    ["n-cron", "n-trends", "edge-solid", ""],
+    ["n-trends", "n-script", "edge-solid", ""],
+    ["n-script", "n-strategy", "edge-solid", ""],
+    ["n-script", "n-queue", "edge-dashed", ""],
+    ["n-strategy", "n-templates", "edge-dashed", ""],
+    ["n-strategy", "n-tts", "edge-solid", ""],
+    ["n-tts", "n-render", "edge-solid", ""],
+    ["n-render", "n-check", "edge-solid", ""],
+    ["n-check", "n-browser", "edge-solid", ""],
+    ["n-browser", "n-android", "edge-amber", "fallback"],
+    ["n-browser", "n-tracker", "edge-solid", "22:00 IST"]
+  ];
+
+  function drawEdges() {
+    const svg = document.getElementById("edges-svg");
+    const ws = document.getElementById("workspace").getBoundingClientRect();
+    svg.innerHTML = "";
+
+    for (const [fromId, toId, cls, label] of CONNECTIONS) {
+      const a = document.getElementById(fromId);
+      const b = document.getElementById(toId);
+      if (!a || !b) continue;
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+
+      let x1, y1, x2, y2, d;
+      if (Math.abs(ra.top - rb.top) < 40) {
+        // Horizontal connection
+        x1 = ra.right - ws.left;
+        y1 = ra.top + ra.height / 2 - ws.top;
+        x2 = rb.left - ws.left;
+        y2 = rb.top + rb.height / 2 - ws.top;
+        const mx = (x1 + x2) / 2;
+        d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+      } else {
+        // Vertical / cross-lane connection
+        x1 = ra.left + ra.width / 2 - ws.left;
+        y1 = ra.bottom - ws.top;
+        x2 = rb.left + rb.width / 2 - ws.left;
+        y2 = rb.top - ws.top;
+        const my = (y1 + y2) / 2;
+        d = `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+      }
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      path.setAttribute("class", cls);
+      svg.appendChild(path);
+
+      if (label) {
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", ((x1 + x2) / 2) - 18);
+        txt.setAttribute("y", ((y1 + y2) / 2) - 6);
+        txt.setAttribute("class", "edge-label");
+        txt.textContent = label;
+        svg.appendChild(txt);
+      }
+    }
+  }
+
+  function applyState(state) {
+    LIVE_STATE = state;
+    const q = state.queue || {};
+    document.getElementById("m-trends").textContent = `${q.total || 0} queued topics`;
+    document.getElementById("m-queue").textContent = `${q.rendered || 0} rendered · ${q.pending || 0} pending`;
+    document.getElementById("m-strategy").textContent = `@${state.target_username} · ${state.language} · india_trending`;
+    document.getElementById("m-tts").textContent = state.voice_label || "TTS ready";
+    document.getElementById("m-browser").textContent = `Target @${state.target_username}`;
+    document.getElementById("m-tracker").textContent = `${q.posted || 0} posted · ${state.renders_count || 0} renders`;
+
+    document.getElementById("pill-voice").textContent = state.voice_label || "Voice Ready";
+    document.getElementById("pill-browser").textContent = `Browser Post (@${state.target_username})`;
+
+    if (state.latest_manifest) {
+      const m = state.latest_manifest;
+      const fname = (m.local_mp4 || "reel.mp4").split("/").pop();
+      document.getElementById("m-check").textContent = `${fname} (${m.duration_sec || 0}s)`;
+    }
+
+    const term = document.getElementById("terminal");
+    term.innerHTML = (state.logs || []).map(line => {
+      const cls = line.includes("[render]") || line.includes("[browser") ? "term-ok"
+                : line.includes("[trends]") ? "term-cmd" : "term-warn";
+      return `<div class="term-line ${cls}">${escapeHtml(line)}</div>`;
+    }).join("");
+
+    drawEdges();
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  async function refreshState() {
+    try {
+      const res = await fetch("/api/state");
+      if (res.ok) {
+        const data = await res.json();
+        applyState(data);
+        return;
+      }
+    } catch (_) {}
+    applyState(LIVE_STATE);
+  }
+
+  async function triggerTrends() {
+    try {
+      const res = await fetch("/api/fetch-trends", { method: "POST" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.state) applyState(data.state);
+        return;
+      }
+    } catch (_) {}
+    const term = document.getElementById("terminal");
+    const div = document.createElement("div");
+    div.className = "term-line term-warn";
+    div.textContent = "[info] Run `python3 dashboard/server.py` to execute live triggers from the UI.";
+    term.appendChild(div);
+  }
+
+  function closeInspector() {
+    document.getElementById("inspector").classList.remove("open");
+  }
+
+  document.querySelectorAll(".node").forEach(el => {
+    el.addEventListener("click", () => {
+      const key = el.dataset.key;
+      const details = {
+        cron: { schedule: "0 22 * * *", timezone: "IST (UTC+05:30)", mode: "Persistent daemon" },
+        trends: { module: "scripts/trends_fetcher.py", sources: ["Google News IN (hi)", "Google Trends IN RSS"], queue: LIVE_STATE.queue },
+        script: { module: "scripts/caption_generator.py", llm_fallback: "Deterministic Hindi/English beats + 15 hashtags" },
+        queue: LIVE_STATE.queue,
+        strategy: { target_username: LIVE_STATE.target_username, language: LIVE_STATE.language, themes: ["crimson", "cosmic", "editorial", "cyber"] },
+        templates: { path: "scripts/templates/mystery_reel.example.json" },
+        tts: { module: "scripts/tts_engine.py", active_voice: LIVE_STATE.voice_label, fallback: "Edge-TTS IPv4" },
+        render: { module: "scripts/visual_renderer.py", resolution: "720x1280 (9:16)", text_shaping: "Pillow HarfBuzz/raqm" },
+        check: LIVE_STATE.latest_manifest || { status: "No renders yet" },
+        browser: { playbook: "scripts/browser_autopost_playbook.md", target: `@${LIVE_STATE.target_username}` },
+        android: { playbook: "scripts/autopost_playbook.md", package: "com.instagram.android" },
+        tracker: { command: "python3 scripts/reel_pipeline.py --mark-posted <id>", renders: LIVE_STATE.renders_count }
+      };
+      document.getElementById("insp-title").textContent = el.querySelector(".node-title").textContent;
+      document.getElementById("insp-body").textContent = JSON.stringify(details[key] || {}, null, 2);
+      document.getElementById("inspector").classList.add("open");
+    });
+  });
+
+  window.addEventListener("resize", drawEdges);
+  window.addEventListener("load", refreshState);
+</script>
+</body>
+</html>
