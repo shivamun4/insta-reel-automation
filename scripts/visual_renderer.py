@@ -7,6 +7,13 @@ import textwrap
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from stickman_renderer import (
+    INK,
+    draw_stickman_caption_card,
+    draw_stickman_scene,
+    make_paper_canvas,
+)
+
 
 THEMES = {
     "cosmic": {
@@ -241,6 +248,7 @@ def render_reel_video(
     preset = str(vcfg.get("preset", "medium"))
     audio_bitrate = str(vcfg.get("audio_bitrate", "192k"))
 
+    is_stickman = theme_name == "stickman"
     theme = THEMES.get(theme_name, THEMES["cosmic"])
     total_frames = max(1, int(math.ceil(total_duration * fps)))
 
@@ -252,11 +260,15 @@ def render_reel_video(
     font_hook = _load_font(hook_font_path, fallback, 44 if is_hindi else 54)
     font_badge = _load_font(fcfg.get("en_bold", font_path), fallback, 20)
     font_label = _load_font(fcfg.get("en_bold", font_path), fallback, 18)
+    font_prop = _load_font(fcfg.get("en_bold", font_path), fallback, 26)
 
-    base_grad = _build_base_gradient(width, height, theme)
-    glow_a = _make_radial_glow(width, height, theme["glow_a"], 0.42)
-    glow_b = _make_radial_glow(width, height, theme["glow_b"], 0.36)
-    vignette = _make_vignette(width, height)
+    if is_stickman:
+        paper_base = make_paper_canvas(width, height)
+    else:
+        base_grad = _build_base_gradient(width, height, theme)
+        glow_a = _make_radial_glow(width, height, theme["glow_a"], 0.42)
+        glow_b = _make_radial_glow(width, height, theme["glow_b"], 0.36)
+        vignette = _make_vignette(width, height)
 
     # Preload optional per-beat images
     loaded_images: dict[str, Image.Image] = {}
@@ -325,81 +337,122 @@ def render_reel_video(
     try:
         for frame_idx in range(total_frames):
             t = frame_idx / fps
+            active_beat_idx = len(timed_beats) - 1
             active_beat = timed_beats[-1]
-            for b in timed_beats:
+            for b_idx, b in enumerate(timed_beats):
                 if b["t0"] <= t < b["t1"]:
                     active_beat = b
+                    active_beat_idx = b_idx
                     break
 
-            img_path = active_beat.get("image_path")
-            if img_path and img_path in loaded_images:
-                beat_dur = max(0.1, active_beat["t1"] - active_beat["t0"])
-                prog = min(1.0, max(0.0, (t - active_beat["t0"]) / beat_dur))
-                frame_arr = _fit_cover_ken_burns(loaded_images[img_path], width, height, prog)
+            if is_stickman:
+                frame_img = paper_base.copy()
+                overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+                draw = ImageDraw.Draw(overlay, "RGBA")
+
+                # Top ink progress bar
+                prog_total = min(1.0, t / max(0.1, total_duration))
+                draw.rectangle([0, 0, width, 7], fill=(24, 27, 34, 30))
+                draw.rectangle([0, 0, int(width * prog_total), 7], fill=(234, 88, 12, 240))
+
+                # Top hand-drawn ink badge
+                bw = int(draw.textlength(badge_text, font=font_badge)) + 34
+                draw.rounded_rectangle([32, 36, 32 + bw, 76], radius=14, fill=(255, 224, 86, 235), outline=INK, width=3)
+                draw.text((49, 44), badge_text, font=font_badge, fill=INK)
+
+                # Hook title banner at top (always crisp in upper third for stickman explainer)
+                if hook_title and t < 3.0:
+                    hook_alpha = int(255 * min(1.0, (3.0 - t) / 0.45) * min(1.0, t / 0.22 + 0.25))
+                    hook_lines = textwrap.wrap(hook_title, width=18)[:2]
+                    hy = int(height * 0.13)
+                    for hline in hook_lines:
+                        hw = draw.textlength(hline, font=font_hook)
+                        hb = draw.textbbox((0, 0), hline, font=font_hook)
+                        hx = (width - hw) / 2.0
+                        draw.rounded_rectangle(
+                            [hx - 10, hy + (hb[3] - hb[1]) - 10, hx + hw + 10, hy + (hb[3] - hb[1]) + 4],
+                            radius=6,
+                            fill=(255, 224, 86, int(190 * hook_alpha / 255)),
+                        )
+                        draw.text((hx, hy), hline, font=font_hook, fill=(*INK, hook_alpha))
+                        hy += (hb[3] - hb[1]) + 16
+
+                # Stickman explainer character + prop + caption card
+                draw_stickman_scene(overlay, active_beat, active_beat_idx, t, width, height, font_prop)
+                draw_stickman_caption_card(
+                    overlay, active_beat, t, width, height, font_main, font_label, active_beat_idx
+                )
+                frame_img = Image.alpha_composite(frame_img, overlay)
             else:
-                ox_a = int(width * (0.5 + 0.18 * math.sin(t * 0.7)))
-                oy_a = int(height * (0.5 + 0.16 * math.cos(t * 0.5)))
-                ox_b = int(width * (0.5 - 0.18 * math.sin(t * 0.55)))
-                oy_b = int(height * (0.5 - 0.16 * math.cos(t * 0.65)))
-                ga = glow_a[oy_a : oy_a + height, ox_a : ox_a + width]
-                gb = glow_b[oy_b : oy_b + height, ox_b : ox_b + width]
-                pulse = 0.45 + 0.15 * math.sin(t * 1.4)
-                frame_arr = np.clip(base_grad + ga * pulse + gb * (0.55 - 0.15 * math.cos(t)), 0, 255)
+                img_path = active_beat.get("image_path")
+                if img_path and img_path in loaded_images:
+                    beat_dur = max(0.1, active_beat["t1"] - active_beat["t0"])
+                    prog = min(1.0, max(0.0, (t - active_beat["t0"]) / beat_dur))
+                    frame_arr = _fit_cover_ken_burns(loaded_images[img_path], width, height, prog)
+                else:
+                    ox_a = int(width * (0.5 + 0.18 * math.sin(t * 0.7)))
+                    oy_a = int(height * (0.5 + 0.16 * math.cos(t * 0.5)))
+                    ox_b = int(width * (0.5 - 0.18 * math.sin(t * 0.55)))
+                    oy_b = int(height * (0.5 - 0.16 * math.cos(t * 0.65)))
+                    ga = glow_a[oy_a : oy_a + height, ox_a : ox_a + width]
+                    gb = glow_b[oy_b : oy_b + height, ox_b : ox_b + width]
+                    pulse = 0.45 + 0.15 * math.sin(t * 1.4)
+                    frame_arr = np.clip(base_grad + ga * pulse + gb * (0.55 - 0.15 * math.cos(t)), 0, 255)
 
-            frame_img = Image.fromarray(frame_arr.astype(np.uint8), mode="RGB").convert("RGBA")
-            frame_img = Image.alpha_composite(frame_img, vignette)
+                frame_img = Image.fromarray(frame_arr.astype(np.uint8), mode="RGB").convert("RGBA")
+                frame_img = Image.alpha_composite(frame_img, vignette)
 
-            # Draw all HUD, particles, hook, and captions on a clean RGBA overlay for true alpha blending
-            overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-            draw = ImageDraw.Draw(overlay, "RGBA")
+                # Draw all HUD, particles, hook, and captions on a clean RGBA overlay for true alpha blending
+                overlay = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+                draw = ImageDraw.Draw(overlay, "RGBA")
 
-            # Floating bokeh particles
-            if not (img_path and img_path in loaded_images):
-                for px, py, spd, rad, alpha in particles:
-                    cy = ((py - t * spd) % 1.0) * height
-                    cx = (px + 0.025 * math.sin(t * 1.2 + px * 10.0)) * width
-                    draw.ellipse(
-                        [cx - rad, cy - rad, cx + rad, cy + rad],
-                        fill=(255, 255, 255, alpha),
-                    )
+                # Floating bokeh particles
+                if not (img_path and img_path in loaded_images):
+                    for px, py, spd, rad, alpha in particles:
+                        cy = ((py - t * spd) % 1.0) * height
+                        cx = (px + 0.025 * math.sin(t * 1.2 + px * 10.0)) * width
+                        draw.ellipse(
+                            [cx - rad, cy - rad, cx + rad, cy + rad],
+                            fill=(255, 255, 255, alpha),
+                        )
 
-            # Top progress bar
-            prog_total = min(1.0, t / max(0.1, total_duration))
-            draw.rectangle([0, 0, width, 6], fill=(255, 255, 255, 40))
-            draw.rectangle([0, 0, int(width * prog_total), 6], fill=(*accent, 235))
+                # Top progress bar
+                prog_total = min(1.0, t / max(0.1, total_duration))
+                draw.rectangle([0, 0, width, 6], fill=(255, 255, 255, 40))
+                draw.rectangle([0, 0, int(width * prog_total), 6], fill=(*accent, 235))
 
-            # Top badge pill
-            badge_bbox = draw.textbbox((0, 0), badge_text, font=font_badge)
-            bw = (badge_bbox[2] - badge_bbox[0]) + 34
-            draw.rounded_rectangle([32, 36, 32 + bw, 76], radius=18, fill=theme["badge_bg"], outline=(*accent, 140), width=1)
-            draw.text((49, 44), badge_text, font=font_badge, fill=(245, 247, 255, 235))
+                # Top badge pill
+                badge_bbox = draw.textbbox((0, 0), badge_text, font=font_badge)
+                bw = (badge_bbox[2] - badge_bbox[0]) + 34
+                draw.rounded_rectangle([32, 36, 32 + bw, 76], radius=18, fill=theme["badge_bg"], outline=(*accent, 140), width=1)
+                draw.text((49, 44), badge_text, font=font_badge, fill=(245, 247, 255, 235))
 
-            # Opening hook title banner (first 2.8s)
-            if hook_title and t < 2.8:
-                hook_alpha = int(255 * min(1.0, (2.8 - t) / 0.45) * min(1.0, t / 0.25 + 0.2))
-                hook_lines = textwrap.wrap(hook_title, width=18)[:2]
-                hy = int(height * 0.22)
-                for hline in hook_lines:
-                    hw = draw.textlength(hline, font=font_hook)
-                    hb = draw.textbbox((0, 0), hline, font=font_hook)
-                    hx = (width - hw) / 2.0
-                    draw.text((hx + 3, hy + 3), hline, font=font_hook, fill=(0, 0, 0, int(190 * hook_alpha / 255)))
-                    draw.text((hx, hy), hline, font=font_hook, fill=(*accent, hook_alpha))
-                    hy += (hb[3] - hb[1]) + 14
+                # Opening hook title banner (first 2.8s)
+                if hook_title and t < 2.8:
+                    hook_alpha = int(255 * min(1.0, (2.8 - t) / 0.45) * min(1.0, t / 0.25 + 0.2))
+                    hook_lines = textwrap.wrap(hook_title, width=18)[:2]
+                    hy = int(height * 0.22)
+                    for hline in hook_lines:
+                        hw = draw.textlength(hline, font=font_hook)
+                        hb = draw.textbbox((0, 0), hline, font=font_hook)
+                        hx = (width - hw) / 2.0
+                        draw.text((hx + 3, hy + 3), hline, font=font_hook, fill=(0, 0, 0, int(190 * hook_alpha / 255)))
+                        draw.text((hx, hy), hline, font=font_hook, fill=(*accent, hook_alpha))
+                        hy += (hb[3] - hb[1]) + 14
 
-            # Kinetic caption block
-            _draw_caption_block(
-                overlay,
-                active_beat,
-                t,
-                width,
-                height,
-                font_main,
-                font_label,
-                accent,
-            )
+                # Kinetic caption block
+                _draw_caption_block(
+                    overlay,
+                    active_beat,
+                    t,
+                    width,
+                    height,
+                    font_main,
+                    font_label,
+                    accent,
+                )
 
-            frame_img = Image.alpha_composite(frame_img, overlay)
+                frame_img = Image.alpha_composite(frame_img, overlay)
 
             rgb_frame = frame_img.convert("RGB")
             if not cover_saved and frame_idx >= cover_frame_idx:

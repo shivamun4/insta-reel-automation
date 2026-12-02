@@ -172,13 +172,14 @@ def create_reel(
     return manifest
 
 
-def queue_trending_topics(config: dict, limit: int = 5, language: str = "hi", theme: str = "crimson") -> list[dict]:
+def queue_trending_topics(config: dict, limit: int = 5, language: str = "hi", theme: str = "stickman") -> list[dict]:
     """Fetch live Indian trending topics and append unseen ones to topics_queue.json."""
     qpath = config["paths"]["queue_file"]
     queue = load_json(qpath, default=[])
     existing = {item.get("topic", "").strip().lower() for item in queue}
     trends = fetch_indian_trending_topics(limit=limit * 2)
-    themes = ["crimson", "cosmic", "editorial", "cyber"]
+    default_style = config.get("video", {}).get("visual_style", "stickman")
+    themes = ["stickman"] if theme == "stickman" or default_style == "stickman" else ["crimson", "cosmic", "editorial", "cyber"]
     added = []
     for idx, t in enumerate(trends):
         if t["topic"].strip().lower() in existing:
@@ -268,12 +269,13 @@ def load_config() -> dict:
 def main() -> int:
     config = load_config()
     default_lang = config.get("tts", {}).get("default_language", "hi")
+    default_theme = config.get("video", {}).get("visual_style", "stickman")
 
     parser = argparse.ArgumentParser(description="Instagram Reel Automation Pipeline")
     parser.add_argument("--topic", help="Topic for generating a new Reel")
     parser.add_argument("--niche", default="india_trending", help="Content niche (india_trending, science, tech, productivity, finance, facts, general)")
     parser.add_argument("--language", default=default_lang, help="Language code: hi, hi-f, en, en-in")
-    parser.add_argument("--theme", default="crimson", choices=["cosmic", "cyber", "editorial", "crimson"], help="Visual theme")
+    parser.add_argument("--theme", default=default_theme, choices=["stickman", "cosmic", "cyber", "editorial", "crimson"], help="Visual theme")
     parser.add_argument("--script-json", help="Path to custom Reel script JSON")
     parser.add_argument("--next", action="store_true", help="Render the next pending item from topics_queue.json (auto-fetches India trends if empty)")
     parser.add_argument("--fetch-trends", type=int, nargs="?", const=5, metavar="N", help="Fetch live Indian trending topics into topics_queue.json")

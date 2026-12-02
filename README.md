@@ -14,7 +14,7 @@
 
 ```mermaid
 flowchart TD
-    A["Trigger: CLI / Daily Cron (22:00 IST)"] --> B{"Pending Job in<br/>topics_queue.json?"}
+    A["Trigger: CLI / Daily Cron (10:00 AM IST)"] --> B{"Pending Job in<br/>topics_queue.json?"}
     B -- Yes --> D["Load Job Metadata<br/>(topic, niche, lang, theme)"]
     B -- No --> C["trends_fetcher.py<br/>Google News IN (hi) + Trends IN RSS"]
     C --> D
@@ -33,7 +33,7 @@ flowchart TD
     J --> L["ffprobe Beat Timing +<br/>FFmpeg Ambient Bed Mixer"]
     K --> L
 
-    L --> M["visual_renderer.py<br/>PIL + NumPy -> FFmpeg Pipe<br/>(720x1280 9:16, HarfBuzz Captions)"]
+    L --> M["visual_renderer.py + stickman_renderer.py<br/>2D Stickman Explainer / Nebula (720x1280 9:16)"]
     M --> N["Output Artifacts<br/>out/&lt;run&gt;/&lt;slug&gt;.mp4 + cover.jpg + manifest.json"]
 
     N --> O{"Publishing Target"}
@@ -51,7 +51,7 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Cron as Scheduler (22:00 IST)
+    participant Cron as Scheduler (10:00 AM IST)
     participant Pipe as reel_pipeline.py
     participant TTS as Cartesia / Edge-TTS
     participant FF as PIL + FFmpeg
@@ -100,7 +100,7 @@ stateDiagram-v2
 | [`scripts/trends_fetcher.py`](scripts/trends_fetcher.py) | Live Indian trend ingestion (Google News India Hindi RSS + Google Trends India RSS) with offline fallback | `urllib.request`, `xml.etree.ElementTree` |
 | [`scripts/caption_generator.py`](scripts/caption_generator.py) | Multi-beat script planner, keyword highlighting, Hindi/English templates, niche hashtag builder, optional Gemini/OpenAI JSON generation | Gemini REST / OpenAI REST / Deterministic |
 | [`scripts/tts_engine.py`](scripts/tts_engine.py) | Per-beat voice synthesis (Cartesia Sonic 3.6 + IPv4-pinned Edge-TTS fallback), exact `ffprobe` alignment, FFmpeg ambient synth mixing | Cartesia API, `edge-tts`, `aiohttp`, `ffmpeg` |
-| [`scripts/visual_renderer.py`](scripts/visual_renderer.py) | Frame-by-frame 9:16 vertical renderer: dual-glow nebula/Ken Burns visuals, bokeh, progress bar, HarfBuzz Devanagari word-safe highlights | `Pillow` (`raqm`), `NumPy`, `libx264` pipe |
+| [`scripts/visual_renderer.py`](scripts/visual_renderer.py) & [`scripts/stickman_renderer.py`](scripts/stickman_renderer.py) | Frame-by-frame 9:16 renderer: **2D Stickman Explainer** (expressive character, animated props, yellow marker highlights) + Nebula themes, HarfBuzz Devanagari shaping | `Pillow` (`raqm`), `NumPy`, `libx264` pipe |
 | [`scripts/browser_autopost_playbook.md`](scripts/browser_autopost_playbook.md) | Automated Desktop WebView publishing flow for `instagram.com` with strict account verification | `browser_mcp` |
 | [`scripts/autopost_playbook.md`](scripts/autopost_playbook.md) | Automated Android Accessibility UI publishing flow for `com.instagram.android` with account switcher guard | `android_automation_mcp` |
 

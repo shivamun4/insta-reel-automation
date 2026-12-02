@@ -19,7 +19,7 @@ This playbook publishes a rendered Reel MP4 directly through AntiGem's in-app br
    - Click **New postCreate** (`Create`) in the left sidebar using `browser_computer(action="left_click", ref=...)`.
    - Click **Post** (`link "Post"`).
    - Use `browser_upload_file(ref=..., file_paths=[manifest["local_mp4"]])` targeting `button "Select From Device"`.
-   - Dismiss the `"Video posts are now shared as reels"` modal by clicking `button "OK"`.
+   - If a `"Video posts are now shared as reels"` modal appears, dismiss it by clicking `button "OK"`.
 
 3. **Crop / Trim / Caption / Share**:
    - On the Crop screen, click `button "Select Crop"` -> click `button "9:16"`, then click `button "Next"`.

@@ -378,7 +378,7 @@
     <span class="pill active-green" id="pill-trends">Trends RSS</span>
     <span class="pill active-green" id="pill-voice">Cartesia Rohan</span>
     <span class="pill active-green" id="pill-browser">Browser Post (@your_handle)</span>
-    <span class="pill active-amber" id="pill-cron">Cron 22:00 IST</span>
+    <span class="pill active-amber" id="pill-cron">Cron 10:00 AM IST</span>
   </div>
   <div class="actions">
     <button class="btn" onclick="refreshState()">Refresh State</button>
@@ -395,8 +395,8 @@
     <div class="lane-row">
       <div class="node pill-node" id="n-cron" data-key="cron">
         <span class="check-badge">✓</span>
-        <div class="node-head"><span class="node-icon blue">⏰</span><span class="node-title">Every day, 10 PM</span></div>
-        <div class="node-meta" id="m-cron">cron: 0 22 * * * IST</div>
+        <div class="node-head"><span class="node-icon blue">⏰</span><span class="node-title">Every day, 10 AM</span></div>
+        <div class="node-meta" id="m-cron">cron: 0 10 * * * IST</div>
       </div>
 
       <div class="node" id="n-trends" data-key="trends">
@@ -451,9 +451,9 @@
 
       <div class="node" id="n-render" data-key="render">
         <span class="check-badge">✓</span>
-        <div class="node-head"><span class="node-icon">🎬</span><span class="node-title">Visual renderer</span></div>
-        <div class="node-desc">9:16 PIL + HarfBuzz Devanagari kinetic captions</div>
-        <div class="node-meta" id="m-render">720x1280 @ 30fps · libx264</div>
+        <div class="node-head"><span class="node-icon">🎬</span><span class="node-title">Stickman explainer</span></div>
+        <div class="node-desc">2D Stickman character, props &amp; HarfBuzz Hindi captions</div>
+        <div class="node-meta" id="m-render">720x1280 @ 30fps · paper canvas</div>
       </div>
 
       <div class="node" id="n-check" data-key="check">
@@ -538,7 +538,7 @@
     ["n-render", "n-check", "edge-solid", ""],
     ["n-check", "n-browser", "edge-solid", ""],
     ["n-browser", "n-android", "edge-amber", "fallback"],
-    ["n-browser", "n-tracker", "edge-solid", "22:00 IST"]
+    ["n-browser", "n-tracker", "edge-solid", "10:00 AM IST"]
   ];
 
   function drawEdges() {
@@ -657,7 +657,7 @@
     el.addEventListener("click", () => {
       const key = el.dataset.key;
       const details = {
-        cron: { schedule: "0 22 * * *", timezone: "IST (UTC+05:30)", mode: "Persistent daemon" },
+        cron: { schedule: "0 10 * * *", timezone: "IST (UTC+05:30)", mode: "Persistent daemon" },
         trends: { module: "scripts/trends_fetcher.py", sources: ["Google News IN (hi)", "Google Trends IN RSS"], queue: LIVE_STATE.queue },
         script: { module: "scripts/caption_generator.py", llm_fallback: "Deterministic Hindi/English beats + 15 hashtags" },
         queue: LIVE_STATE.queue,

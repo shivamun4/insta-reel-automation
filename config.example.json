@@ -6,7 +6,8 @@
     "fps": 30,
     "crf": 20,
     "preset": "fast",
-    "audio_bitrate": "192k"
+    "audio_bitrate": "192k",
+    "visual_style": "stickman"
   },
   "tts": {
     "provider": "cartesia",
